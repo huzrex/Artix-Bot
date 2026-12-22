@@ -3,7 +3,7 @@ const {
     PermissionsBitField
 } = require("discord.js");
 
-const OWNER_ID = process.env.BOT_OWNER_ID;
+const { isOwner } = require("../utils/owners");
 
 // Kept in memory: everything resets when the bot restarts.
 const guildSettings = new Map();
@@ -219,15 +219,12 @@ const commands = [
 
     {
         name: "econmaintenance",
-        description: "Owner-only Artix Economy maintenance mode",
+        description: "Owner-only Artix Economy maintenance mode (owner and extra owners)",
 
         async execute(client, message, args) {
-            if (
-                !OWNER_ID ||
-                message.author.id !== OWNER_ID
-            ) {
+            if (!isOwner(message.author.id)) {
                 return message.reply(
-                    "❌ Only the bot owner can use this command."
+                    "❌ Only the bot owner and extra owners can use this command."
                 );
             }
 

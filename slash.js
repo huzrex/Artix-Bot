@@ -6,6 +6,7 @@ const {
     ButtonBuilder,
     ButtonStyle
 } = require("discord.js");
+const { manageExtraOwners } = require("./utils/owners");
 
 const NEON = 0x9B5CFF;
 const DARK = 0x160B2B;
@@ -157,6 +158,7 @@ const categories = {
             "`/invite` — Invite Artix",
             "`/uptime` — Check bot uptime",
             "`-help` — Prefix help panel",
+            "`-extraowner` `/extraowner` — Manage extra owners",
             "`-support` — Support information"
         ]
     }
@@ -185,7 +187,28 @@ const slashCommands = [
 
     new SlashCommandBuilder()
         .setName("uptime")
-        .setDescription("Check Artix uptime")
+        .setDescription("Check Artix uptime"),
+
+    new SlashCommandBuilder()
+        .setName("extraowner")
+        .setDescription("Manage extra bot owners (owners only)")
+        .addSubcommand(sub => sub
+            .setName("add")
+            .setDescription("Add an extra owner")
+            .addUserOption(option => option
+                .setName("user")
+                .setDescription("User to add")
+                .setRequired(true)))
+        .addSubcommand(sub => sub
+            .setName("remove")
+            .setDescription("Remove an extra owner")
+            .addUserOption(option => option
+                .setName("user")
+                .setDescription("User to remove")
+                .setRequired(true)))
+        .addSubcommand(sub => sub
+            .setName("list")
+            .setDescription("List extra owners"))
 ].map(command => command.toJSON());
 
 function dashboardEmbed() {
@@ -296,6 +319,18 @@ async function handleSlashCommand(interaction, client) {
     if (!interaction.isChatInputCommand()) return;
 
     const command = interaction.commandName;
+
+    if (command === "extraowner") {
+        return interaction.reply({
+            content: manageExtraOwners(
+                interaction.user.id,
+                interaction.options.getSubcommand(),
+                interaction.options.getUser("user")?.id
+            ),
+            allowedMentions: { parse: [] },
+            ephemeral: true
+        });
+    }
 
     if (command === "help") {
         return interaction.reply({
