@@ -12,9 +12,6 @@ const {
 const fs = require("fs");
 const path = require("path");
 
-// Database
-const db = require("./database/database");
-
 // ================================
 // ARTIX CONFIGURATION
 // ================================
