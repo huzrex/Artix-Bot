@@ -1,0 +1,28 @@
+
+{
+  "name": "artix-discord-bot",
+  "version": "1.0.0",
+  "description": "Artix - Multipurpose Discord Bot",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js",
+    "check": "node --check index.js"
+  },
+  "keywords": [
+    "discord",
+    "discord-bot",
+    "artix",
+    "moderation",
+    "utility"
+  ],
+  "author": "Artix Developer",
+  "license": "MIT",
+  "dependencies": {
+    "discord.js": "^14.19.3",
+    "better-sqlite3": "^12.2.0",
+    "dotenv": "^16.6.1",
+    "ms": "^2.1.3"
+  }
+}
