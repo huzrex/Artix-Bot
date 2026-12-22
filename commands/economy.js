@@ -3,34 +3,26 @@ const {
     PermissionsBitField
 } = require("discord.js");
 
-const db = require("../database/database");
 const OWNER_ID = process.env.BOT_OWNER_ID;
+
+// Kept in memory: everything resets when the bot restarts.
+const guildSettings = new Map();
+const users = new Map();
 
 // ================================
 // SETTINGS
 // ================================
 
 function getSettings(guildId) {
-    const row = db.getSettings(guildId);
-
     return {
-        enabled: Boolean(row.economy_enabled),
-        channel: row.economy_channel || null
+        enabled: true,
+        channel: null,
+        ...guildSettings.get(guildId)
     };
 }
 
 function saveSettings(guildId, config) {
-    db.setSetting(
-        guildId,
-        "economy_enabled",
-        config.enabled ? 1 : 0
-    );
-
-    db.setSetting(
-        guildId,
-        "economy_channel",
-        config.channel || null
-    );
+    guildSettings.set(guildId, { ...config });
 }
 
 // ================================
@@ -38,69 +30,37 @@ function saveSettings(guildId, config) {
 // ================================
 
 function getUser(guildId, userId) {
-    const row = db.ensureUser(userId, guildId);
+    const key = `${guildId}:${userId}`;
 
-    const initKey = `economy:init:${guildId}:${userId}`;
-    const stateKey = `economy:state:${guildId}:${userId}`;
-
-    const state = db.getData(stateKey) || {};
-
-    // Give a new player 500 currency once.
-    if (!db.getData(initKey)) {
-        db.addMoney(userId, guildId, 500);
-        db.setData(initKey, true);
+    // New players start with 500 currency.
+    if (!users.has(key)) {
+        users.set(key, {
+            wallet: 500,
+            bank: 0,
+            inventory: {},
+            lastDaily: 0,
+            lastWork: 0,
+            lastFish: 0,
+            lastMine: 0
+        });
     }
 
-    const updated = db.ensureUser(userId, guildId);
-
-    return {
-        wallet: updated.balance,
-        bank: updated.bank,
-
-        inventory: (() => {
-            const parsed = JSON.parse(
-                updated.inventory || "{}"
-            );
-
-            return Array.isArray(parsed) ? {} : parsed;
-        })(),
-
-        lastDaily: updated.daily_time || 0,
-        lastWork: updated.work_time || 0,
-
-        lastFish: state.lastFish || 0,
-        lastMine: state.lastMine || 0
-    };
+    return structuredClone(users.get(key));
 }
 
 function saveUser(guildId, userId, data) {
-    db.ensureUser(userId, guildId);
+    users.set(`${guildId}:${userId}`, structuredClone(data));
+}
 
-    db.db.prepare(`
-        UPDATE users
-        SET balance = ?,
-            bank = ?,
-            inventory = ?,
-            daily_time = ?,
-            work_time = ?
-        WHERE user_id = ? AND guild_id = ?
-    `).run(
-        data.wallet,
-        data.bank,
-        JSON.stringify(data.inventory || {}),
-        data.lastDaily || 0,
-        data.lastWork || 0,
-        userId,
-        guildId
-    );
-
-    db.setData(
-        `economy:state:${guildId}:${userId}`,
-        {
-            lastFish: data.lastFish || 0,
-            lastMine: data.lastMine || 0
-        }
-    );
+function getLeaderboard(guildId, limit) {
+    return [...users]
+        .filter(([key]) => key.startsWith(`${guildId}:`))
+        .map(([key, data]) => ({
+            user_id: key.split(":")[1],
+            total: data.wallet + data.bank
+        }))
+        .sort((a, b) => b.total - a.total)
+        .slice(0, limit);
 }
 
 // ================================
@@ -129,7 +89,7 @@ function maintenanceEmbed() {
 async function checkEconomy(message) {
     const config = getSettings(message.guild.id);
 
-    if (db.getData("artix:economy:maintenance")) {
+    if (message.client.artixMaintenance) {
         await message.reply({
             embeds: [maintenanceEmbed()]
         });
@@ -276,11 +236,6 @@ const commands = [
             if (option === "on") {
                 client.artixMaintenance = true;
 
-                db.setData(
-                    "artix:economy:maintenance",
-                    true
-                );
-
                 return message.reply(
                     "🔧 **Artix Economy maintenance enabled globally.**"
                 );
@@ -288,11 +243,6 @@ const commands = [
 
             if (option === "off") {
                 client.artixMaintenance = false;
-
-                db.setData(
-                    "artix:economy:maintenance",
-                    false
-                );
 
                 return message.reply(
                     "🟢 **Artix Economy maintenance disabled globally.**"
@@ -852,7 +802,7 @@ const commands = [
             if (!await checkEconomy(message)) return;
 
             const entries =
-                db.getLeaderboard(
+                getLeaderboard(
                     message.guild.id,
                     10
                 );
@@ -1030,20 +980,9 @@ const commands = [
 ];
 
 // ================================
-// EVENT HANDLER
-// ================================
-
-async function handleMessage(client, message) {
-    client.artixMaintenance = Boolean(
-        db.getData("artix:economy:maintenance")
-    );
-}
-
-// ================================
 // EXPORTS
 // ================================
 
 module.exports = {
-    commands,
-    handleMessage
+    commands
 };

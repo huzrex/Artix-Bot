@@ -21,7 +21,6 @@
   "license": "MIT",
   "dependencies": {
     "discord.js": "^14.19.3",
-    "better-sqlite3": "^12.2.0",
     "dotenv": "^16.6.1",
     "ms": "^2.1.3"
   }

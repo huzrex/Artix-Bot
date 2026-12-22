@@ -12,9 +12,6 @@ const {
 const fs = require("fs");
 const path = require("path");
 
-// Database
-const db = require("./database/database");
-
 // ================================
 // ARTIX CONFIGURATION
 // ================================
@@ -175,7 +172,7 @@ client.on("messageCreate", async message => {
             }
         }
 
-        await command.execute(message, args, client);
+        await command.execute(client, message, args);
 
     } catch (error) {
         console.error("Command error:", error);
@@ -194,19 +191,21 @@ client.on("messageCreate", async message => {
 
 client.on("interactionCreate", async interaction => {
     try {
+        const slashModule = require("./slash");
+
         // Slash commands
         if (interaction.isChatInputCommand()) {
-            const slashModule = require("./slash");
+            await slashModule.handleSlashCommand(interaction, client);
+            return;
+        }
 
-            if (typeof slashModule.handleCommand === "function") {
-                await slashModule.handleCommand(interaction, client);
-                return;
-            }
-
-            if (typeof slashModule.execute === "function") {
-                await slashModule.execute(interaction, client);
-                return;
-            }
+        // Help panel buttons
+        if (
+            interaction.isButton() &&
+            interaction.customId.startsWith("artix_help_")
+        ) {
+            await slashModule.handleHelpButtons(interaction);
+            return;
         }
 
         // Buttons, menus, tickets, giveaways, etc.
